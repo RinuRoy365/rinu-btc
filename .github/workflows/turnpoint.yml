@@ -1,0 +1,38 @@
+name: Turnpoint bot
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # every hour at :17 (UTC)
+  workflow_dispatch: {}     # lets you press "Run workflow" by hand
+
+permissions:
+  contents: write           # to save bot/state.json between runs
+
+concurrency:
+  group: turnpoint-bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r turnpoint/bot/requirements.txt
+      - name: Run bot
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          WATCHLIST: ${{ vars.WATCHLIST || 'BTC,ETH,SOL,XRP,PAXG' }}
+          ALERT_TFS: ${{ vars.ALERT_TFS || '4h,1d' }}
+          SUMMARY_HOUR_UTC: ${{ vars.SUMMARY_HOUR_UTC || '7' }}
+        run: python turnpoint/bot/run.py
+      - name: Save state
+        run: |
+          git config user.name "turnpoint-bot"
+          git config user.email "turnpoint-bot@users.noreply.github.com"
+          git add turnpoint/bot/state.json
+          git diff --cached --quiet || git commit -m "bot state" && git push
