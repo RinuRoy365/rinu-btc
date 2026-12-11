@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turnpoint</title>
+<meta name="claude:search" content="Turnpoint is a crypto market-turn forecasting app that dates the next likely growth start or decline start for Bitcoin, Ethereum, gold and other assets. It projects the dominant price cycles forward, scores a sigma momentum filter and a trend trail across 1-hour, 4-hour and daily charts, and gives a bias with a confidence grade and a plain-English explanation. It resembles a trading terminal or algorithmic signal dashboard, with a Telegram alert bot.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a precise instrument that shows its working and its doubts.
+   IDEA: a tide table for markets: dated turns, projected from the cycles in the price.
+   PICTURE: candles running into a dashed cycle projection with dated turn markers, sigma oscillator beneath.
+   COLOUR and TYPE: black and white plus one mint field; Space Grotesk 700 + Inter.
+   LAYOUT: mint field with the call and next turn; chart beside; calendar, timeframes, explainer below. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0a0a);--ink:light-dark(#0a0a0a,#f2f2f2);--mute:light-dark(#5a5a5a,#a3a3a3);--line:light-dark(#e4e4e4,#262626);--fld:light-dark(#b8f5d0,#0f1d16);--fink:light-dark(#0a0a0a,#b8f5d0);--band:#b8f5d0;--up:light-dark(#0a7a42,#6fe3a3);--dn:light-dark(#b3261e,#ff8a80);--chop:light-dark(#9a9a9a,#6b6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h2{font-size:28px;line-height:1.1;margin-bottom:16px}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.92em}
+button,.up{font:600 15px/1 Inter,sans-serif;min-height:44px;padding:0 15px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}button:disabled{opacity:.35;cursor:default}
+button:focus-visible,.up:focus-within{outline:3px solid #2bb673;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{padding-bottom:18px}.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.brand h1{font-size:clamp(32px,5vw,48px);line-height:1.05}.brand span{color:var(--mute)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.row2{margin-top:8px}
+.sep{width:1px;height:28px;background:var(--line);margin:0 4px}.up input{position:absolute;opacity:0;width:1px;height:1px}
+#st{color:var(--mute);font-size:14px;margin:10px 0 0;min-height:1.4em}
+</style>
+<header class="band top"><div class="wrap">
+  <div class="brand"><h1>Turnpoint</h1><span>Market-turn forecasts from price cycles</span></div>
+  <div class="ctl" role="group" aria-label="Asset" id="assets"></div>
+  <div class="ctl row2">
+    <div class="ctl" role="group" aria-label="Chart timeframe" id="tfs"></div>
+    <span class="sep"></span>
+    <label class="up">Upload daily CSV<input type="file" id="csv" accept=".csv,text/csv,text/plain"></label>
+    <button id="rf">Refresh</button>
+  </div>
+  <p id="st" aria-live="polite"></p>
+</div></header>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);border-block:1px solid var(--line)}
+.field{background:var(--fld);color:var(--fink);padding:clamp(24px,3vw,44px) max(4vw,16px);display:flex;flex-direction:column;gap:16px}
+.lbl{font-size:14px;opacity:.8}.big{font-size:clamp(40px,6vw,64px);line-height:1}
+.pill{align-self:flex-start;background:var(--fink);color:var(--fld);font:700 15px/1 Inter;padding:10px 14px;border-radius:999px}
+.turn{font:700 26px/1.15 "Space Grotesk",sans-serif}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:15px;margin:0}.kv dd{margin:0;text-align:right;font-weight:600;white-space:nowrap}
+.cbox{padding:clamp(16px,2.5vw,32px) max(2.5vw,12px);display:flex;flex-direction:column;gap:8px}
+.fig{position:relative}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#mf{min-height:380px;flex:1}#of{height:130px}
+svg .gl{stroke:var(--line)}svg .tk{fill:var(--mute);font:12px Inter,sans-serif}svg .tl{fill:var(--ink);font:600 12px Inter,sans-serif}
+.cu{fill:var(--up);stroke:var(--up)}.cd{fill:var(--dn);stroke:var(--dn)}
+.s1{fill:var(--band);opacity:.55}.s2{fill:var(--band);opacity:.22}
+:root[data-theme=dark] .s1{opacity:.16}:root[data-theme=dark] .s2{opacity:.07}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .s1{opacity:.16}:root:not([data-theme=light]) .s2{opacity:.07}}
+.pj{fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:6 5}.now{stroke:var(--mute);stroke-dasharray:2 4}
+.zl{fill:none;stroke:var(--ink);stroke-width:1.6}.zb{fill:var(--band);opacity:.5}.z2{stroke:var(--mute);stroke-dasharray:4 4}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute)}.leg i{display:inline-block;width:16px;height:10px;margin-right:6px;vertical-align:middle;border-radius:2px}
+#src{font-size:13px;color:var(--mute);margin:0}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="hero">
+  <div class="field">
+    <div><div class="lbl" id="nowl">—</div><div style="font:700 22px 'Space Grotesk',sans-serif" id="now">—</div></div>
+    <div><div class="lbl">Next turn</div><div class="turn" id="nt">—</div><div id="ntw" style="font-size:15px"></div></div>
+    <div><div class="lbl" id="mol">In 1 month</div><div class="turn" id="mo">—</div><div id="mow" style="font-size:15px"></div></div>
+    <div><div class="lbl">Bias across 1H · 4H · 1D</div><div class="big" id="bias">—</div></div>
+    <span class="pill" id="grade">Working…</span>
+    <dl class="kv">
+      <dt>Combined score</dt><dd id="comp">—</dd>
+      <dt>Regime</dt><dd id="reg">—</dd>
+      <dt>Volatility risk</dt><dd id="risk">—</dd>
+      <dt>Weekly trend</dt><dd id="wk">—</dd>
+    </dl>
+  </div>
+  <div class="cbox">
+    <div class="fig" id="mf"><svg id="mc" role="img" aria-label="Price candles with sigma zones, trend trail and cycle projection"></svg></div>
+    <div class="fig" id="of"><svg id="oc" role="img" aria-label="Sigma filter oscillator"></svg></div>
+    <div class="leg"><span><i style="background:var(--band)"></i>±1σ / ±2σ zones</span><span><i style="background:var(--up);height:3px"></i>Trail up</span><span><i style="background:var(--dn);height:3px"></i>Trail down</span><span><i style="background:var(--chop);height:3px"></i>Chop</span><span><i style="border-top:2px dashed var(--ink);height:0"></i>Cycle projection</span><span>▲ growth start · ▼ decline start</span></div>
+    <p id="src"></p>
+  </div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px)}
+.cal{list-style:none;margin:0;padding:0}.cal li{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:2px 14px;padding:12px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.cal time{font-weight:600;white-space:nowrap}.cal .ty{font-weight:600}.cal .ty.u{color:var(--up)}.cal .ty.d{color:var(--dn)}.cal .m{grid-column:2/-1;color:var(--mute);font-size:14px}
+.tfb{font-size:13px;border:1px solid var(--line);border-radius:6px;padding:2px 7px;white-space:nowrap}
+table{border-collapse:collapse;width:100%}th{font-size:13px;color:var(--mute);font-weight:600;text-align:right;padding:8px 0 8px 10px;border-bottom:1px solid var(--ink)}th:first-child,td:first-child{text-align:left;padding-left:0}
+td{padding:11px 0 11px 10px;border-bottom:1px solid var(--line);font-size:15px;text-align:right;white-space:nowrap}tfoot td{font-weight:700;border-bottom:0}
+.u{color:var(--up)}.d{color:var(--dn)}.n{color:var(--mute)}
+.note{color:var(--mute);font-size:15px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band"><div class="wrap two">
+  <div><h2>Forecast calendar · next 30 days</h2><ul class="cal" id="cal"></ul><p class="note">Dates come from projecting the strongest price cycles forward. 4H and 1D turns cover the next month; 1H turns cover the next day. Treat each as a window of a few bars either side, not an exact moment.</p></div>
+  <div><h2>Timeframe scores</h2>
+    <div class="scroll"><table><thead><tr><th>Chart</th><th>Trail</th><th>σ filter</th><th>Cycle</th><th>Score</th></tr></thead><tbody id="mtf"></tbody><tfoot><tr><td>Combined</td><td colspan="3" class="n" style="font-weight:400">weights 1H 0.6 · 4H 1.0 · 1D 1.4</td><td id="mtfc">—</td></tr></tfoot></table></div>
+    <p class="note">Score per chart = (1.3 × σ filter + 1.0 × trail + 1.0 × cycle direction) ÷ 3.3, each from −1 to +1.</p>
+  </div>
+</div></section>
+
+<style>.ex p{max-width:68ch;margin:0 0 12px}.ev{list-style:none;padding:0;margin:0}.ev li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}.ev time{color:var(--mute);white-space:nowrap}</style>
+<section class="band" style="border-top:1px solid var(--line)"><div class="wrap two">
+  <div class="ex"><h2>What it means</h2><div id="ex"></div></div>
+  <div><h2>Track record</h2><table><tbody id="bt"></tbody></table><p class="note" id="btn"></p>
+    <h2 style="margin-top:28px;font-size:22px">Recent signals</h2><ul class="ev" id="ev"></ul></div>
+</div></section>
+
+<style>.how{background:var(--ink);color:var(--bg)}.how .note{color:inherit;opacity:.75}.how ol{padding-left:20px;margin:0}.how li{margin-bottom:10px;max-width:68ch}.how code{background:color-mix(in srgb,var(--bg) 14%,transparent);padding:1px 5px;border-radius:4px}</style>
+<section class="band how"><div class="wrap two">
+  <div><h2>How Turnpoint works</h2><ol>
+    <li><b>Trail.</b> An ATR trailing line (10 bars, 3×ATR) shows the trend; it turns grey when the efficiency ratio says the market is chopping sideways.</li>
+    <li><b>σ filter.</b> Distance from the 20-bar average, scored in standard deviations against the last 100 bars and smoothed. Above +2σ or below −2σ is stretched.</li>
+    <li><b>Cycle forecast.</b> The last 256 bars are detrended, scanned for their three strongest cycles, fitted, and projected at least one month forward. Each projected low is a growth start and each high a decline start.</li>
+    <li><b>Grade.</b> Scores from 1H, 4H and 1D are weighted into one bias. Agreement makes it High; a weekly trend against it, a stretched filter or a weak track record lowers it.</li>
+    <li><b>Honesty check.</b> The cycle model is re-run at past points and its first turn call is scored against what price actually did.</li>
+  </ol></div>
+  <div><h2>Alerts on Telegram</h2><ol>
+    <li>Create a bot with <b>@BotFather</b> and copy its token.</li>
+    <li>Add the <code>bot/</code> folder and <code>.github/workflows/turnpoint.yml</code> to your GitHub repository.</li>
+    <li>Add repository secrets <code>TELEGRAM_TOKEN</code> and <code>TELEGRAM_CHAT_ID</code>.</li>
+    <li>The bot runs every hour for free and messages you on trail flips, σ crosses, upcoming turns and grade changes, plus a morning summary.</li>
+  </ol><p class="note">For analysis and education only. Forecasts come from past prices, ignore news, and are often wrong. Nothing here is financial advice.</p></div>
+</div></section>
+
+<script>
+{
+/*ENGINE*/
+const ln=Math.log,PI2=2*Math.PI;
+function sma(a,n){const r=new Array(a.length).fill(NaN);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=n)s-=a[i-n];if(i>=n-1)r[i]=s/n}return r}
+function rwin(a,n,f){const r=new Array(a.length).fill(NaN);for(let i=n-1;i<a.length;i++){let s=0,q=0,ok=true;for(let k=i-n+1;k<=i;k++){const v=a[k];if(!isFinite(v)){ok=false;break}s+=v;q+=v*v}if(ok){const m=s/n;r[i]=f?Math.sqrt(Math.max(0,q/n-m*m)):m}}return r}
+function ema(a,n){const r=new Array(a.length).fill(NaN),k=2/(n+1);let e=NaN;for(let i=0;i<a.length;i++){const v=a[i];if(!isFinite(v))continue;e=isFinite(e)?e+k*(v-e):v;r[i]=e}return r}
+function filt(c){const m=sma(c,20),x=c.map((v,i)=>isFinite(m[i])?ln(v/m[i]):NaN),mu=rwin(x,100,0),sd=rwin(x,100,1);return ema(x.map((v,i)=>isFinite(mu[i])&&sd[i]>0?(v-mu[i])/sd[i]:NaN),3)}
+function effr(c,n=20){const r=new Array(c.length).fill(NaN);for(let i=n;i<c.length;i++){let s=0;for(let k=i-n+1;k<=i;k++)s+=Math.abs(c[k]-c[k-1]);r[i]=s>0?Math.abs(c[i]-c[i-n])/s:0}return r}
+function strend(d,n=10,m=3){const {h,l,c}=d,N=c.length,atr=new Array(N),fu=new Array(N),fd=new Array(N),dir=new Array(N),tr=new Array(N);
+  for(let i=0;i<N;i++){const t=i?Math.max(h[i]-l[i],Math.abs(h[i]-c[i-1]),Math.abs(l[i]-c[i-1])):h[i]-l[i];atr[i]=i?atr[i-1]+(t-atr[i-1])/n:t;
+    const mid=(h[i]+l[i])/2,up=mid-m*atr[i],dn=mid+m*atr[i];
+    if(!i){fu[0]=up;fd[0]=dn;dir[0]=1}else{fu[i]=c[i-1]>fu[i-1]?Math.max(up,fu[i-1]):up;fd[i]=c[i-1]<fd[i-1]?Math.min(dn,fd[i-1]):dn;
+      dir[i]=dir[i-1]===-1&&c[i]>fd[i-1]?1:dir[i-1]===1&&c[i]<fu[i-1]?-1:dir[i-1]}
+    tr[i]=dir[i]===1?fu[i]:fd[i]}
+  return{atr,dir,tr}}
+function solve(A,b){const n=b.length,M=A.map((r,i)=>[...r,b[i]]);for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(M[r][i])>Math.abs(M[p][i]))p=r;[M[i],M[p]]=[M[p],M[i]];const d=M[i][i];if(Math.abs(d)<1e-12)return null;
+  for(let r=0;r<n;r++){if(r===i)continue;const f=M[r][i]/d;for(let k=i;k<=n;k++)M[r][k]-=f*M[i][k]}}return M.map((r,i)=>r[n]/r[i])}
+const HANN={};
+function cyc(c,end,W,F){const y=[];for(let i=end-W+1;i<=end;i++)y.push(ln(c[i]));
+  const xm=(W-1)/2;let ym=0;for(const v of y)ym+=v;ym/=W;let nu=0,de=0;for(let i=0;i<W;i++){nu+=(i-xm)*(y[i]-ym);de+=(i-xm)**2}const b=nu/de,a=ym-b*xm,r=y.map((v,i)=>v-(a+b*i));
+  const w=HANN[W]||(HANN[W]=Array.from({length:W},(_,i)=>.5-.5*Math.cos(PI2*i/(W-1))));
+  const Ps=[],pw=[];for(let P=8;P<=W/2;P*=1.03){let re=0,im=0;for(let i=0;i<W;i++){const ph=PI2*i/P,v=w[i]*r[i];re+=v*Math.cos(ph);im-=v*Math.sin(ph)}Ps.push(P);pw.push(re*re+im*im)}
+  const pk=[];for(let j=1;j<Ps.length-1;j++)if(pw[j]>pw[j-1]&&pw[j]>=pw[j+1])pk.push(j);pk.sort((p,q)=>pw[q]-pw[p]);
+  const per=[];for(const j of pk){if(per.every(P=>Math.max(P,Ps[j])/Math.min(P,Ps[j])>=1.3))per.push(Ps[j]);if(per.length===3)break}
+  if(!per.length)return null;const m=per.length*2,bas=i=>per.flatMap(P=>[Math.cos(PI2*i/P),Math.sin(PI2*i/P)]);
+  const A=Array.from({length:m},()=>new Array(m).fill(0)),B=new Array(m).fill(0);
+  for(let i=0;i<W;i++){const f=bas(i);for(let p=0;p<m;p++){B[p]+=f[p]*r[i];for(let q=0;q<m;q++)A[p][q]+=f[p]*f[q]}}
+  const co=solve(A,B);if(!co)return null;const g=i=>bas(i).reduce((s,v,k)=>s+v*co[k],0);
+  let ss=0,st=0;for(let i=0;i<W;i++){ss+=(r[i]-g(i))**2;st+=r[i]**2}const R2=st>0?1-ss/st:0,g0=g(W-1);
+  const path=[];for(let k=0;k<=F;k++)path.push(c[end]*Math.exp(g(W-1+k)-g0+.5*b*k));
+  const turns=[];for(let k=1;k<F;k++){if(path[k]<path[k-1]&&path[k]<=path[k+1])turns.push({k,type:'low'});else if(path[k]>path[k-1]&&path[k]>=path[k+1])turns.push({k,type:'high'})}
+  return{per,R2,path,turns,rising:path[1]>path[0],slope:b}}
+function backtest(c,W,F,Hm,step=6){const N=c.length;let hit=0,n=0,up=0,mh=0,mn=0,mu=0;
+  for(let end=N-2;end>=W-1;end-=step){const cy=cyc(c,end,W,F);if(!cy)continue;
+    if(end+Hm<N){const pr=cy.path[Hm]>c[end],ac=c[end+Hm]>c[end];mn++;mu+=ac?1:0;if(pr===ac)mh++}
+    if(!cy.turns.length)continue;const t=cy.turns[0],at=end+t.k,H=Math.max(3,Math.round(cy.per[0]/4));if(at+H>=N)continue;
+    const rise=c[at+H]>c[at];up+=rise?1:0;n++;if((t.type==='low')===rise)hit++}
+  const r=n?{n,hit:hit/n,base:Math.max(up,n-up)/n}:{n:0,hit:NaN,base:NaN};
+  r.mn=mn;r.mhit=mn?mh/mn:NaN;r.mbase=mn?Math.max(mu,mn-mu)/mn:NaN;return r}
+const MONTH=30*864e5;
+function analyse(d,full=true,ms=864e5){const c=d.c,N=c.length;const st=strend(d);if(!full)return{N,st,dir:st.dir[N-1]};
+  const W=Math.min(256,Math.floor(N*.6)),Hm=Math.ceil(MONTH/ms),F=Math.max(Math.round(W/3),Hm+1);
+  const z=filt(c),e=effr(c),m20=sma(c,20),s20=rwin(c,20,1),cy=cyc(c,N-1,W,F),bt=backtest(c,W,F,Hm);
+  const zi=z[N-1],ei=e[N-1],trl=ei<.2?0:st.dir[N-1];
+  const f=isFinite(zi)?Math.tanh(zi):0,q=cy?Math.min(1,Math.max(0,cy.R2)*2):0,cv=cy?(cy.rising?1:-1)*q:0;
+  const score=(1.3*f+trl+cv)/3.3;
+  const ap=st.atr.map((a,i)=>a/c[i]),win=ap.slice(-200),pct=win.filter(v=>v<=ap[N-1]).length/win.length;
+  const lr=[];for(let i=Math.max(1,N-60);i<N;i++)lr.push(ln(c[i]/c[i-1]));const vm=lr.length>2?Math.sqrt(lr.reduce((s,v)=>s+v*v,0)/lr.length):0;
+  const mo=cy?{p:cy.path[Hm],t:d.t[N-1]+Hm*ms,lo:cy.path[Hm]*Math.exp(-vm*Math.sqrt(Hm)),hi:cy.path[Hm]*Math.exp(vm*Math.sqrt(Hm))}:null;
+  return{N,W,F,Hm,mo,z,e,st,m20,s20,cy,bt,zi,ei,trl,f,cv,score,dir:st.dir[N-1],
+    risk:pct>.8?'High':pct<.3?'Low':'Normal',regime:ei>.35?'Trending':ei<.2?'Ranging':'Transitional'}}
+const TFW={'1h':.6,'4h':1,'1d':1.4};
+function combine(A,wk,sel){let s=0,w=0;const ks=Object.keys(TFW).filter(k=>A[k]);for(const k of ks){s+=TFW[k]*A[k].score;w+=TFW[k]}
+  const comp=w?s/w:0,sg=Math.sign(comp),agree=ks.length>1&&ks.every(k=>Math.sign(A[k].score)===sg);
+  let g=agree&&Math.abs(comp)>=.45?2:Math.abs(comp)>=.2?1:0;const why=[];
+  if(wk&&sg&&wk.dir!==sg&&g>0){g--;why.push('the weekly trend points the other way')}
+  const a=A[sel];if(a&&Math.abs(a.zi)>2&&g>0){g--;why.push('price is stretched beyond 2σ')}
+  if(a&&a.bt.n&&a.bt.hit<=a.bt.base+.03&&g>0){g--;why.push('past turn calls on this chart have not beaten chance')}
+  return{comp,g,grade:['Increased uncertainty','Moderate','High'][g],bias:comp>.2?'Bullish':comp<-.2?'Bearish':'Neutral',why,agree}}
+function events(a,d,look=60){const z=a.z,dir=a.st.dir,N=a.N,out=[];
+  for(let i=Math.max(1,N-look);i<N;i++){const p=z[i-1],q=z[i];
+    if(isFinite(p)&&isFinite(q)){if(p<2&&q>=2)out.push([i,'Entered upper 2σ zone','d']);if(p>-2&&q<=-2)out.push([i,'Entered lower 2σ zone','u']);
+      if(p>=2&&q<2)out.push([i,'Left upper 2σ zone','d']);if(p<=-2&&q>-2)out.push([i,'Left lower 2σ zone','u']);
+      if(p<0&&q>=0)out.push([i,'σ filter crossed centre upwards','u']);if(p>0&&q<=0)out.push([i,'σ filter crossed centre downwards','d'])}
+    if(dir[i]!==dir[i-1])out.push([i,dir[i]===1?'Trail turned up':'Trail turned down',dir[i]===1?'u':'d'])}
+  return out.map(([i,t,c])=>({t:d.t[i],text:t,c}))}
+/*END ENGINE*/
+
+const $=s=>document.querySelector(s);
+const ASSETS={BTC:'Bitcoin',ETH:'Ethereum',SOL:'Solana',XRP:'XRP',BNB:'BNB',DOGE:'Dogecoin',ADA:'Cardano',LINK:'Chainlink',PAXG:'Gold (PAXG)'};
+const BASE={BTC:42000,ETH:2300,SOL:95,XRP:.6,BNB:310,DOGE:.09,ADA:.45,LINK:14,PAXG:2050};
+const TF={'1h':{ms:36e5,n:'1H',v:.006},'4h':{ms:144e5,n:'4H',v:.012},'1d':{ms:864e5,n:'1D',v:.03},'1w':{ms:6048e5,n:'1W',v:.08}};
+const HOSTS=['https://data-api.binance.vision','https://api.binance.com','https://api.binance.us'];
+const S={sym:'BTC',tf:'4h',D:{},A:{},wk:null,src:'',name:'Bitcoin',cur:'$',csv:false};
+let tok=0;
+try{const v=JSON.parse(localStorage.getItem('tp')||'{}');if(ASSETS[v.sym])S.sym=v.sym;if(TFW[v.tf])S.tf=v.tf}catch(e){}
+const save=()=>{try{localStorage.setItem('tp',JSON.stringify({sym:S.sym,tf:S.tf}))}catch(e){}};
+const status=t=>{$('#st').textContent=t};
+const fmt=v=>{const d=v>=1000?0:v>=1?2:4;return S.cur+v.toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d})};
+const sgn=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2);
+const when=(t,tf)=>new Date(t).toLocaleString('en-GB',tf==='1d'||tf==='1w'?{day:'numeric',month:'short'}:{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const dur=ms=>{const h=Math.round(ms/36e5);return h<48?`${h} hours`:`${Math.round(h/24)} days`};
+
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0;while(!u)u=r();return Math.sqrt(-2*ln(u))*Math.cos(PI2*r())}
+function sample(sym,tf){const r=rng(sym.charCodeAt(0)*131+sym.charCodeAt(1)*17+tf.length*7+tf.charCodeAt(0));const n=tf==='1w'?200:1000,ms=TF[tf].ms,v=TF[tf].v;
+  const now=Math.floor(Date.now()/ms)*ms,ph1=r()*PI2,ph2=r()*PI2,P1=30+r()*20,P2=80+r()*40;const d={t:[],o:[],h:[],l:[],c:[]};let w=0,prev=BASE[sym];
+  for(let i=0;i<n;i++){w+=gauss(r)*v*.8+v*.02;const c=BASE[sym]*Math.exp(w+.05*Math.sin(PI2*i/P1+ph1)+.09*Math.sin(PI2*i/P2+ph2)-.14);
+    const o=prev;d.t.push(now-(n-1-i)*ms);d.o.push(o);d.c.push(c);d.h.push(Math.max(o,c)*(1+Math.abs(gauss(r))*v*.4));d.l.push(Math.min(o,c)*(1-Math.abs(gauss(r))*v*.4));prev=c}
+  return d}
+const toD=j=>({t:j.map(k=>k[0]),o:j.map(k=>+k[1]),h:j.map(k=>+k[2]),l:j.map(k=>+k[3]),c:j.map(k=>+k[4])});
+async function kl(sym,iv,lim){for(const h of HOSTS){try{const r=await fetch(`${h}/api/v3/klines?symbol=${sym}USDT&interval=${iv}&limit=${lim}`);if(!r.ok)continue;const j=await r.json();if(Array.isArray(j)&&j.length>150)return toD(j)}catch(e){}}return null}
+
+function parseCSV(txt){const L=txt.trim().split(/\r?\n/),sp=/[,;\t]/,h=L[0].split(sp).map(x=>x.trim().replace(/"/g,'').toLowerCase());
+  const col=n=>h.findIndex(x=>x===n);let ci=col('close');if(ci<0)ci=h.findIndex(x=>x.includes('close')||x==='price');
+  const di=Math.max(0,h.findIndex(x=>x.includes('date')||x==='time')),oi=col('open'),hi=col('high'),li=col('low');const rows=[];
+  for(const line of L.slice(1)){const f=line.split(sp).map(x=>x.trim().replace(/"/g,'')),c=parseFloat(f[ci]),t=Date.parse(f[di]);if(!(isFinite(c)&&c>0&&isFinite(t)))continue;
+    const o=oi>=0?parseFloat(f[oi]):c,hh=hi>=0?parseFloat(f[hi]):c,ll=li>=0?parseFloat(f[li]):c;rows.push([t,isFinite(o)?o:c,isFinite(hh)?hh:c,isFinite(ll)?ll:c,c])}
+  rows.sort((a,b)=>a[0]-b[0]);return toD(rows)}
+
+function compute(){S.A={};for(const k of Object.keys(TFW))if(S.D[k]&&S.D[k].c.length>=200)S.A[k]=analyse(S.D[k],true,TF[k].ms);
+  S.wk=S.D['1w']&&S.D['1w'].c.length>30?analyse(S.D['1w'],false):null;
+  if(!S.A[S.tf])S.tf=Object.keys(S.A)[0]||S.tf;
+  if(!S.A[S.tf]){status('Need at least 200 bars of prices to forecast.');return}
+  S.C=combine(S.A,S.wk,S.tf);render();draw()}
+
+function render(){const a=S.A[S.tf],d=S.D[S.tf],C=S.C,N=a.N,ms=TF[S.tf].ms,last=d.t[N-1];
+  $('#nowl').textContent=`${S.name} · ${TF[S.tf].n} chart · ${when(last,S.tf)}`;$('#now').textContent=fmt(d.c[N-1]);
+  const t0=a.cy&&a.cy.turns[0];
+  if(t0){$('#nt').textContent=`${t0.type==='low'?'▲ Growth start':'▼ Decline start'} ≈ ${when(last+t0.k*ms,S.tf)}`;$('#ntw').textContent=`In about ${dur(t0.k*ms)} · cycle fit ${(a.cy.R2*100).toFixed(0)}%`}
+  else{$('#nt').textContent='No clear turn ahead';$('#ntw').textContent=''}
+  const mA=S.A['1d']||a,mD=S.D['1d']?'1d':S.tf;
+  if(mA.mo){const mc=S.D[mD].c,ch=mA.mo.p/mc[mc.length-1]-1;$('#mol').textContent=`In 1 month · ${when(mA.mo.t,'1d')}`;$('#mo').textContent=`${fmt(mA.mo.p)} ${ch>=0?'▲':'▼'} ${(ch>=0?'+':'−')+Math.abs(ch*100).toFixed(1)}%`;
+    $('#mow').textContent=`Likely range ${fmt(mA.mo.lo)} – ${fmt(mA.mo.hi)} · from the ${TF[mD].n} cycles`}else{$('#mo').textContent='—';$('#mow').textContent=''}
+  $('#bias').textContent=C.bias;$('#grade').textContent=`Confidence: ${C.grade}`;$('#comp').textContent=sgn(C.comp);
+  $('#reg').textContent=a.regime;$('#risk').textContent=a.risk;$('#wk').textContent=S.wk?(S.wk.dir===1?'Up':'Down'):'—';
+  for(const b of document.querySelectorAll('#tfs button'))b.disabled=!S.A[b.dataset.t];
+  // calendar
+  const items=[];for(const k of Object.keys(TFW)){const x=S.A[k];if(!x||!x.cy)continue;const L=S.D[k].t[x.N-1];
+    const lim=L+(k==='1h'?864e5:MONTH+TF[k].ms);for(const t of x.cy.turns){const at=L+t.k*TF[k].ms;if(at>lim)break;items.push({t:at,type:t.type,tf:k,r2:x.cy.R2,hit:x.bt.hit})}}
+  items.sort((p,q)=>p.t-q.t);const cal=$('#cal');cal.innerHTML='';
+  for(const it of items.slice(0,16)){const li=document.createElement('li');li.innerHTML='<time></time><span class="ty"></span><span class="tfb"></span><span class="m"></span>';
+    li.children[0].textContent=when(it.t,it.tf);li.children[1].textContent=it.type==='low'?'▲ Growth start':'▼ Decline start';li.children[1].classList.add(it.type==='low'?'u':'d');
+    li.children[2].textContent=TF[it.tf].n;li.children[3].textContent=`in ${dur(it.t-Date.now()>0?it.t-Date.now():0)} · fit ${(it.r2*100).toFixed(0)}% · past hits ${isFinite(it.hit)?Math.round(it.hit*100)+'%':'n/a'}`;cal.appendChild(li)}
+  if(!items.length)cal.innerHTML='<li><span class="m" style="grid-column:1/-1">No turns found in the projection window.</span></li>';
+  // mtf
+  const tb=$('#mtf');tb.innerHTML='';const cl=v=>v>.05?'u':v<-.05?'d':'n';
+  for(const k of Object.keys(TFW)){const x=S.A[k];const tr=tb.insertRow();const cells=[TF[k].n];
+    if(!x){cells.push('—','—','—','—')}else cells.push(x.trl===1?'Up':x.trl===-1?'Down':'Chop',(isFinite(x.zi)?sgn(x.zi):'—')+'σ',x.cy?(x.cy.rising?'Rising':'Falling'):'—',sgn(x.score));
+    cells.forEach((v,i)=>{const td=tr.insertCell();td.textContent=v;if(x&&i===4)td.className=cl(x.score);if(x&&i===1)td.className=cl(x.trl)})}
+  $('#mtfc').textContent=sgn(C.comp);$('#mtfc').className=cl(C.comp);
+  // explainer
+  const pn=a.cy?a.cy.per.map(P=>dur(P*ms)).join(', '):'';const flip=(()=>{for(let i=N-1;i>0;i--)if(a.st.dir[i]!==a.st.dir[i-1])return d.t[i];return d.t[0]})();
+  const zt=!isFinite(a.zi)?'not available yet':Math.abs(a.zi)>2?`${sgn(a.zi)}σ — stretched, so a pullback toward the average is common`:Math.abs(a.zi)>1?`${sgn(a.zi)}σ — strong ${a.zi>0?'upward':'downward'} momentum, not yet stretched`:`${sgn(a.zi)}σ — close to its usual level`;
+  const P=[
+    `${S.name} on the ${TF[S.tf].n} chart is ${a.regime.toLowerCase()}, with ${a.risk.toLowerCase()} volatility for its recent range.`,
+    `The trend trail has pointed ${a.dir===1?'up':'down'} since ${when(flip,S.tf)}${a.trl===0?', but the efficiency ratio is low, so the market is mostly chopping sideways':''}. The σ filter reads ${zt}.`,
+    a.cy?`The strongest cycles last about ${pn}. Together they explain ${(a.cy.R2*100).toFixed(0)}% of the recent swings around the trend. The combined cycle is ${a.cy.rising?'rising':'falling'} now${t0?`, and the next turn is a ${t0.type==='low'?'growth start':'decline start'} around ${when(last+t0.k*ms,S.tf)}`:''}.`:'No clear cycle was found in the recent prices.',
+    mA.mo?`Over the next month the ${TF[mD].n} cycles point to about ${fmt(mA.mo.p)} by ${when(mA.mo.t,'1d')}, most likely between ${fmt(mA.mo.lo)} and ${fmt(mA.mo.hi)}. In past tests the one-month direction was right ${isFinite(mA.bt.mhit)?Math.round(mA.bt.mhit*100)+'%':'an unknown share'} of the time, against ${isFinite(mA.bt.mbase)?Math.round(mA.bt.mbase*100)+'%':'—'} for always guessing the usual direction.`:'',
+    `Across the charts, the weighted score is ${sgn(C.comp)}, which reads as ${C.bias.toLowerCase()}. Confidence is ${C.grade.toLowerCase()}${C.why.length?' because '+C.why.join(' and '):C.agree?' because all charts agree':''}.`];
+  const ex=$('#ex');ex.innerHTML='';for(const p of P.filter(Boolean)){const e=document.createElement('p');e.textContent=p;ex.appendChild(e)}
+  // backtest
+  const b=a.bt,bt=$('#bt');bt.innerHTML='';
+  for(const [k,v] of [['Turn calls tested',String(b.n)],['Called direction correctly',isFinite(b.hit)?Math.round(b.hit*100)+'%':'—'],['Coin-flip baseline',isFinite(b.base)?Math.round(b.base*100)+'%':'—'],[`1-month direction correct (${TF[S.tf].n})`,isFinite(b.mhit)?`${Math.round(b.mhit*100)}% of ${b.mn}`:'—'],['1-month baseline',isFinite(b.mbase)?Math.round(b.mbase*100)+'%':'—'],['Bars of history',String(N)]]){const tr=bt.insertRow();tr.insertCell().textContent=k;tr.insertCell().textContent=v}
+  $('#btn').textContent=!b.n?'Not enough history to test.':b.hit>b.base+.03?`On the ${TF[S.tf].n} chart the first projected turn beat the baseline in past tests.`:`On the ${TF[S.tf].n} chart the turn calls did not beat the baseline in past tests — treat the dates as a rough guide only.`;
+  // events
+  const ev=events(a,d).slice(-8).reverse(),ul=$('#ev');ul.innerHTML='';
+  for(const e of ev){const li=document.createElement('li');li.innerHTML='<span></span><time></time>';li.children[0].textContent=e.text;li.children[0].className=e.c;li.children[1].textContent=when(e.t,S.tf);ul.appendChild(li)}
+  if(!ev.length)ul.innerHTML='<li><span class="n">No signals in the last 60 bars.</span></li>';
+  $('#src').textContent=S.src}
+
+function draw(){const a=S.A[S.tf];if(!a)return;const d=S.D[S.tf],s=$('#mc'),o=$('#oc'),W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+  const small=W<520,N=a.N,V=Math.min(small?80:140,N),i0=N-V,Fv=a.cy?Math.min(a.F,a.Hm,S.tf==='1h'?168:1e9):0,path=a.cy?a.cy.path.slice(0,Fv+1):[];
+  const pl=small?8:72,pr=small?8:14,pt=22,pb=26,X=i=>pl+(W-pl-pr)*(i+.5)/(V+Fv);
+  let lo=Infinity,hi=-Infinity;for(let i=i0;i<N;i++){lo=Math.min(lo,d.l[i]);hi=Math.max(hi,d.h[i]);if(isFinite(a.s20[i])){lo=Math.min(lo,a.m20[i]-2*a.s20[i]);hi=Math.max(hi,a.m20[i]+2*a.s20[i])}}
+  for(const v of path){lo=Math.min(lo,v);hi=Math.max(hi,v)}const pd=(hi-lo)*.05;lo-=pd;hi+=pd;const Y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo));
+  const bandP=k=>{const up=[],dn=[];for(let i=i0;i<N;i++)if(isFinite(a.s20[i])){up.push(`${X(i-i0).toFixed(1)},${Y(a.m20[i]+k*a.s20[i]).toFixed(1)}`);dn.push(`${X(i-i0).toFixed(1)},${Y(a.m20[i]-k*a.s20[i]).toFixed(1)}`)}return up.concat(dn.reverse()).join(' ')};
+  let g='';for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v).toFixed(1);g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" class="gl"/>`;if(!small)g+=`<text x="${pl-8}" y="${+y+4}" text-anchor="end" class="tk">${fmt(v)}</text>`}
+  g+=`<polygon points="${bandP(2)}" class="s2"/><polygon points="${bandP(1)}" class="s1"/>`;
+  const bw=Math.max(1,(W-pl-pr)/(V+Fv)*.6);
+  for(let i=i0;i<N;i++){const x=X(i-i0),cls=d.c[i]>=d.o[i]?'cu':'cd',y1=Y(Math.max(d.o[i],d.c[i])),y2=Y(Math.min(d.o[i],d.c[i]));
+    g+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Y(d.h[i]).toFixed(1)}" y2="${Y(d.l[i]).toFixed(1)}" class="${cls}" stroke-width="1"/><rect x="${(x-bw/2).toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1,y2-y1).toFixed(1)}" class="${cls}"/>`}
+  for(let i=i0+1;i<N;i++){if(a.st.dir[i]!==a.st.dir[i-1])continue;const col=isFinite(a.e[i])&&a.e[i]<.2?'var(--chop)':a.st.dir[i]===1?'var(--up)':'var(--dn)';
+    g+=`<line x1="${X(i-1-i0).toFixed(1)}" x2="${X(i-i0).toFixed(1)}" y1="${Y(a.st.tr[i-1]).toFixed(1)}" y2="${Y(a.st.tr[i]).toFixed(1)}" stroke="${col}" stroke-width="2.5"/>`}
+  const xn=X(V-1);g+=`<line x1="${xn.toFixed(1)}" x2="${xn.toFixed(1)}" y1="${pt}" y2="${H-pb}" class="now"/><text x="${(xn-6).toFixed(1)}" y="14" text-anchor="end" class="tk">Now</text>`;
+  if(path.length>1){g+=`<path d="${path.map((v,k)=>`${k?'L':'M'}${X(V-1+k).toFixed(1)},${Y(v).toFixed(1)}`).join('')}" class="pj"/>`;let lastX=-1e9;
+    for(const t of a.cy.turns){if(t.k>Fv)break;const x=X(V-1+t.k),y=Y(path[t.k]),lw=t.type==='low',c=lw?'var(--up)':'var(--dn)';
+      g+=lw?`<path d="M${x},${y+6}l-6,10h12z" fill="${c}"/>`:`<path d="M${x},${y-6}l-6,-10h12z" fill="${c}"/>`;
+      if(x-lastX>70){const ty=lw?Math.min(H-pb-4,y+30):Math.max(pt+10,y-22);g+=`<text x="${x.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" class="tl">${when(d.t[N-1]+t.k*TF[S.tf].ms,S.tf)}</text>`;lastX=x}}}
+  g+=`<text x="${pl}" y="${H-6}" class="tk">${when(d.t[i0],S.tf)}</text>`;
+  s.innerHTML=g;
+  const OW=o.clientWidth,OH=o.clientHeight;if(!OW||!OH)return;const OX=i=>pl+(OW-pl-pr)*(i+.5)/(V+Fv),OY=v=>6+(OH-12)*(1-(Math.max(-3,Math.min(3,v))+3)/6);
+  let q=`<rect x="${pl}" width="${(OX(V-1)-pl).toFixed(1)}" y="${OY(1).toFixed(1)}" height="${(OY(-1)-OY(1)).toFixed(1)}" class="zb"/>`;
+  for(const v of[2,-2])q+=`<line x1="${pl}" x2="${OX(V-1).toFixed(1)}" y1="${OY(v).toFixed(1)}" y2="${OY(v).toFixed(1)}" class="z2"/>`;
+  q+=`<line x1="${pl}" x2="${OX(V-1).toFixed(1)}" y1="${OY(0).toFixed(1)}" y2="${OY(0).toFixed(1)}" class="gl"/>`;
+  if(!small)q+=[3,2,0,-2,-3].map(v=>`<text x="${pl-8}" y="${(OY(v)+4).toFixed(1)}" text-anchor="end" class="tk">${v>0?'+':''}${v}σ</text>`).join('');
+  let pth='',pen=false;for(let i=i0;i<N;i++){const v=a.z[i];if(!isFinite(v)){pen=false;continue}pth+=`${pen?'L':'M'}${OX(i-i0).toFixed(1)},${OY(v).toFixed(1)}`;pen=true}
+  q+=`<path d="${pth}" class="zl"/><text x="${(OX(V-1)+8).toFixed(1)}" y="${(OY(a.zi||0)+4).toFixed(1)}" class="tl">${isFinite(a.zi)?sgn(a.zi)+'σ':''}</text>`;o.innerHTML=q}
+const ro=new ResizeObserver(draw);ro.observe($('#mf'));
+
+async function load(){const my=++tok;S.csv=false;S.name=ASSETS[S.sym];S.cur='$';S.D={};
+  for(const k of Object.keys(TF))S.D[k]=sample(S.sym,k);S.src='Sample prices (made up) — live prices load when this page runs on your own website.';compute();
+  status('Fetching live prices…');const ks=Object.keys(TF),res=await Promise.all(ks.map(k=>kl(S.sym,k,k==='1w'?200:1000)));if(my!==tok)return;
+  if(res.every(Boolean)){ks.forEach((k,i)=>S.D[k]=res[i]);S.src=`Live candles from Binance (${S.sym}/USDT). The newest bar is still forming.`;compute();status('')}
+  else status('Live prices are blocked in this preview, so Turnpoint is running on sample data.')}
+
+function buttons(){$('#assets').innerHTML=Object.keys(ASSETS).map(k=>`<button data-a="${k}" aria-pressed="${!S.csv&&S.sym===k}">${k==='PAXG'?'Gold':k}</button>`).join('');
+  $('#tfs').innerHTML=Object.keys(TFW).map(k=>`<button data-t="${k}" aria-pressed="${S.tf===k}">${TF[k].n}</button>`).join('')}
+$('#assets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.sym=b.dataset.a;save();buttons();load()});
+$('#tfs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;S.tf=b.dataset.t;save();buttons();if(S.A[S.tf]){S.C=combine(S.A,S.wk,S.tf);render();draw()}});
+$('#rf').addEventListener('click',()=>{if(S.csv)compute();else load()});
+$('#csv').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+  rd.onload=()=>{const d=parseCSV(String(rd.result));if(d.c.length<200){status(`Found ${d.c.length} usable rows; Turnpoint needs at least 200 days with a date and a close.`);return}
+    tok++;S.csv=true;S.D={'1d':d};S.tf='1d';S.name=f.name.replace(/\.[^.]+$/,'');S.cur='';S.src=`Your file: ${f.name} (${d.c.length} daily bars). Only the 1D chart is available.`;buttons();compute();status('')};
+  rd.readAsText(f);e.target.value=''});
+buttons();load();
+}
+</script>
+</body></html>
