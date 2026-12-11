@@ -24,6 +24,7 @@ import math
 import os
 import random
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -40,7 +41,9 @@ STATE_FILE = os.path.join(os.path.dirname(__file__), "state.json")
 
 TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
 CHAT = os.environ.get("TELEGRAM_CHAT_ID", "")
-DRY = os.environ.get("DRY_RUN") == "1" or not TOKEN
+DRY = os.environ.get("DRY_RUN") == "1"
+MANUAL = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"  # pressed "Run workflow"
+FAILED = []
 SAMPLE = os.environ.get("SAMPLE") == "1"
 WATCH = [s.strip().upper() for s in os.environ.get("WATCHLIST", "BTC,ETH,SOL,XRP,PAXG").split(",") if s.strip()]
 ALERT_TFS = [s.strip() for s in os.environ.get("ALERT_TFS", "4h,1d").split(",") if s.strip() in E.TFW]
@@ -145,8 +148,14 @@ def send(text, chat=None):
                                        "disable_web_page_preview": "true"}).encode()
         try:
             get_json(f"https://api.telegram.org/bot{TOKEN}/sendMessage", body)
+            print("  telegram message sent")
+        except urllib.error.HTTPError as e:
+            msg = e.read().decode(errors="replace")[:300]
+            print(f"::error::Telegram refused the message ({e.code}): {msg}")
+            FAILED.append(e.code)
         except Exception as e:
-            print(f"  telegram send failed: {e}", file=sys.stderr)
+            print(f"::error::Could not reach Telegram: {e}")
+            FAILED.append(0)
 
 
 def commands(state, cache):
@@ -189,6 +198,10 @@ def build(sym):
 
 
 def main():
+    if not DRY and (not TOKEN or not CHAT):
+        print("::error::Secret TELEGRAM_TOKEN or TELEGRAM_CHAT_ID is missing or empty. "
+              "Add both under Settings > Secrets and variables > Actions, spelled exactly like that.")
+        sys.exit(1)
     try:
         with open(STATE_FILE) as f:
             state = json.load(f)
@@ -237,7 +250,7 @@ def main():
     if alerts:
         send("🔔 <b>Turnpoint alerts</b>\n" + "\n".join(alerts))
     today = now.strftime("%Y-%m-%d")
-    if now.hour >= SUMMARY_HOUR and state.get("summary_day") != today and cache:
+    if cache and (MANUAL or (now.hour >= SUMMARY_HOUR and state.get("summary_day") != today)):
         send(f"☀️ <b>Turnpoint morning summary</b> · {now.strftime('%-d %b')}\n\n"
              + "\n\n".join(snapshot(s, *cache[s]) for s in WATCH if s in cache)
              + "\n\n<i>Education only, not financial advice.</i>")
@@ -247,6 +260,12 @@ def main():
     with open(STATE_FILE, "w") as f:
         json.dump(state, f, indent=1)
     print(f"done: {len(alerts)} alerts")
+    if FAILED:
+        hint = {400: "chat ID is wrong, or you haven't pressed Start in your bot",
+                401: "token is wrong",
+                403: "you haven't pressed Start in your bot (or blocked it)"}.get(FAILED[0], "see the error above")
+        print(f"::error::Telegram problem: {hint}.")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
