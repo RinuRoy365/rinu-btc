@@ -4,6 +4,453 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>RINU BTC | Bitcoin Dashboard</title>
+<style>
+  :root {
+    --bg: #0b1526; --card: #111d33; --line: #1f2c45;
+    --text: #eef3fb; --muted: #8fa0b8; --glow: #16284a;
+    --btc: #f7931a; --up: #22c58b; --down: #f0556a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: radial-gradient(1200px 600px at 80% -10%, var(--glow) 0%, transparent 60%), var(--bg); background-attachment: fixed; color: var(--text); line-height: 1.5; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 16px; border-bottom: 1px solid var(--line); }
+  .logo { font-size: 20px; font-weight: 700; color: var(--btc); letter-spacing: .5px; }
+  .tagline { color: var(--muted); font-size: 12px; }
+  nav a { color: var(--muted); text-decoration: none; margin-left: 18px; font-size: 14px; }
+  nav a:hover { color: var(--btc); }
+  main { width: 100%; max-width: 1300px; margin: 0 auto; padding: 16px; }
+  h2 { font-size: 17px; margin-bottom: 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+  section { margin-top: 28px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .up { color: var(--up); } .down { color: var(--down); }
+
+  /* top numbers */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+  .stat-label { color: var(--muted); font-size: 11px; letter-spacing: .8px; text-transform: uppercase; }
+  .stat-value { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 4px; }
+
+  /* countdown */
+  .cd { text-align: center; border-color: var(--btc); }
+  .cd-date { font-size: 18px; font-weight: 700; color: var(--btc); margin-top: 4px; }
+  .cd-box { display: flex; justify-content: center; gap: 22px; margin-top: 14px; font-variant-numeric: tabular-nums; }
+  .cd-num { font-size: 34px; font-weight: 700; }
+  .cd-lbl { color: var(--muted); font-size: 11px; letter-spacing: .8px; text-transform: uppercase; }
+  .cd-note { color: var(--muted); font-size: 12px; margin-top: 12px; }
+
+  /* charts */
+  .tv-box { height: 480px; }
+  .tv-box .tradingview-widget-container, .tv-box .tradingview-widget-container__widget { height: 100%; width: 100%; }
+  .analysis { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+  #analysisChart { height: 440px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+
+  /* my view */
+  .view-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .view-row span:first-child { color: var(--muted); }
+  .view-row span:last-child { font-weight: 600; }
+  .note { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .note:last-child { border-bottom: 0; }
+  .note time { display: block; color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+  .note p { font-size: 14px; color: var(--text); opacity: .85; }
+  .picks { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .picks-title { color: var(--btc); font-weight: 700; font-size: 14px; letter-spacing: .5px; }
+  .picks-sub { color: var(--muted); font-size: 12px; margin: 2px 0 10px; }
+
+  /* bar graph */
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+  .tabs button { background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+  .tabs button.on { color: #111; background: var(--btc); border-color: var(--btc); font-weight: 600; }
+  .group-title { font-size: 14px; font-weight: 700; margin: 18px 0 2px; }
+  .group-sub { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+  .bar-row { display: grid; grid-template-columns: 96px 1fr 96px; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
+  .bar-row:last-child { border-bottom: 0; }
+  .bar-name { font-weight: 700; }
+  .bar-price { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .bar-track { position: relative; height: 20px; background: rgba(0,0,0,.28); border-radius: 4px; }
+  .bar-track::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line); }
+  .bar { position: absolute; top: 0; bottom: 0; border-radius: 3px; transition: all .3s; }
+  .bar.pos { left: 50%; background: var(--up); }
+  .bar.neg { right: 50%; background: var(--down); }
+  .bar-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .bar-diff { font-size: 12px; font-weight: 400; }
+
+  /* stocks */
+  .stocks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .stock-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .stock-sym { font-size: 18px; font-weight: 700; }
+  .stock-name { color: var(--muted); font-size: 12px; }
+  .stock-note { font-size: 13px; color: var(--text); opacity: .85; margin: 6px 0 10px; }
+  .stock-chart { height: 200px; }
+
+  /* colour switcher */
+  .themes { display: flex; gap: 8px; align-items: center; }
+  .themes button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; padding: 0; }
+  .themes button[aria-pressed="true"] { border-color: var(--btc); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--btc); }
+  .themes button:focus-visible { outline: 2px solid var(--btc); outline-offset: 3px; }
+  .hdr-right { display: flex; align-items: center; gap: 18px; }
+
+  /* turnpoint forecast */
+  .tp-card { padding: 0; overflow: hidden; }
+  #tpFrame { display: block; width: 100%; height: 1500px; border: 0; background: var(--card); }
+  .sub a { color: var(--btc); }
+
+  footer { margin-top: 40px; padding: 20px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; text-align: center; }
+
+  @media (max-width: 900px) {
+    nav { display: none; }
+    .themes button { width: 30px; height: 30px; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .stat-value { font-size: 21px; }
+    .analysis { grid-template-columns: 1fr; }
+    .stocks { grid-template-columns: 1fr; }
+    .tv-box { height: 420px; }
+    #analysisChart { height: 360px; }
+    .cd-box { gap: 14px; }
+    .cd-num { font-size: 26px; }
+    .bar-row { grid-template-columns: 78px 1fr 82px; gap: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">₿ RINU BTC</div>
+    <div class="tagline">Bitcoin • Market Structure • Analysis</div>
+  </div>
+  <div class="hdr-right">
+  <div class="themes" id="themes" role="group" aria-label="Background colour"></div>
+  <nav>
+    <a href="#live">Live chart</a>
+    <a href="#analysis">Top 5</a>
+    <a href="#forecast">Forecast</a>
+    <a href="#performance">Performance</a>
+    <a href="#stocks">Stocks</a>
+  </nav>
+  </div>
+</header>
+
+<main>
+
+  <!-- TOP NUMBERS (live) -->
+  <div class="stats">
+    <div class="card"><div class="stat-label">Bitcoin price</div><div class="stat-value" id="sPrice">…</div></div>
+    <div class="card"><div class="stat-label">24h change</div><div class="stat-value" id="sChange">…</div></div>
+    <div class="card"><div class="stat-label">24h high</div><div class="stat-value" id="sHigh">…</div></div>
+    <div class="card"><div class="stat-label">24h low</div><div class="stat-value" id="sLow">…</div></div>
+  </div>
+
+  <!-- LIVE CHART -->
+  <section id="live">
+    <h2>Bitcoin live chart</h2>
+    <p class="sub">Live candles. Use the toolbar to change timeframe or draw (drawings are not saved).</p>
+    <div class="card tv-box" id="liveChart"></div>
+  </section>
+
+  <!-- TOP 5 STOCKS -->
+  <section id="analysis">
+    <div class="card">
+      <div class="picks" style="margin-top:0;padding-top:0;border-top:0">
+        <div class="picks-title" id="picksTitle"></div>
+        <div class="picks-sub">Live price, with my buy range beside each ticker. My personal picks, not financial advice.</div>
+        <div id="picksBox"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TURNPOINT FORECAST -->
+  <section id="forecast">
+    <h2>Turnpoint forecast</h2>
+    <p class="sub">My tested Bitcoin signal, calibrated price ranges and its real track record. <a href="turnpoint/">Open full page</a></p>
+    <div class="card tp-card"><iframe id="tpFrame" src="turnpoint/?embed=1" title="Turnpoint Bitcoin forecast" loading="lazy"></iframe></div>
+  </section>
+
+  <!-- PERFORMANCE BAR GRAPH -->
+  <section id="performance">
+    <h2>Performance</h2>
+    <p class="sub">Current price, and how much it has changed over the selected period.</p>
+    <div class="card">
+      <div class="tabs" id="tabs"></div>
+
+      <div class="group-title">Top crypto</div>
+      <div class="group-sub">Live prices from Binance.</div>
+      <div id="coinBars">Loading…</div>
+
+      <div class="group-title">My 5 stocks</div>
+      <div class="group-sub" id="stockStamp">Loading…</div>
+      <div id="stockBars"></div>
+    </div>
+  </section>
+
+  <!-- STOCKS -->
+  <section id="stocks">
+    <h2>My 5 stocks: charts</h2>
+    <p class="sub">Price, change and one-year chart for each.</p>
+    <div class="stocks" id="stockGrid"></div>
+  </section>
+
+</main>
+
+<footer>
+  Everything on this page is my personal opinion for information only. It is not financial advice.
+  Crypto and shares are high risk and you can lose money. Charts by TradingView, crypto data from Binance.
+</footer>
+
+<script>
+/* =====================================================================
+   EDIT THIS SECTION ONLY.  Everything you want to change is in here.
+   ===================================================================== */
+const CONFIG = {
+
+  // "My view" box
+  view: [
+    ["Market bias",  "Write here (e.g. Bullish)"],
+    ["Key support",  "Write here"],
+    ["Key resistance", "Write here"],
+    ["Last updated", "3 Oct 2026"]
+  ],
+
+  // Your thoughts. Add the newest at the top.
+  notes: [
+    { date: "3 Oct 2026", text: "Replace this with your first note. Keep each one to two or three lines." }
+  ],
+
+  // Countdown box. Date format: YEAR-MONTH-DAY, then the time.
+  countdown: {
+    title: "My view: BTC bear market ends",
+    date: "2026-10-09T00:00:00Z"
+  },
+
+  // Your key levels on the analysis chart.
+  // Copy a line, change the price, label and colour.
+  levels: [
+    // { price: 100000, label: "Support",    color: "#22c58b" },
+    // { price: 120000, label: "Resistance", color: "#f0556a" }
+  ],
+
+  // Also mark the 90-day high and low automatically? (true / false)
+  autoHighLow: true,
+
+  // Coins in the bar graph, in this order (Binance symbols ending in USDT)
+  coins: [
+    ["BTC", "BTCUSDT"], ["ETH", "ETHUSDT"], ["BNB", "BNBUSDT"],
+    ["SOL", "SOLUSDT"], ["TAO", "TAOUSDT"], ["HYPE", "HYPEUSDT"],
+    ["ZEC", "ZECUSDT"], ["QNT", "QNTUSDT"]
+  ],
+
+  // Heading of the stock box inside "My view"
+  picksTitle: "TOP 5 STOCKS TO BUY NOW FOR BTC BULL RUN",
+
+  // Your 5 stocks. symbol = TradingView symbol (EXCHANGE:TICKER)
+  stocks: [
+    { symbol: "NASDAQ:MSTR", name: "Strategy",       buy: "below $120", note: "Your one-line view here." },
+    { symbol: "NASDAQ:ASST", name: "Strive",         buy: "below $15",  note: "Your one-line view here." },
+    { symbol: "OTC:MTPLF",   name: "Metaplanet",     buy: "below $2",   note: "Your one-line view here." },
+    { symbol: "NYSE:CRCL",   name: "Circle",         buy: "below $75",  note: "Your one-line view here." },
+    { symbol: "NASDAQ:COIN", name: "Coinbase",       buy: "below $175", note: "Your one-line view here." }
+  ],
+
+  // Where the stock bar graph reads its numbers from (made by the "Update stock data" action)
+  stocksUrl: "https://raw.githubusercontent.com/RinuRoy365/rinu-btc/main/stocks.json"
+};
+/* ======================= END OF EDIT SECTION ======================= */
+
+
+const API = "https://data-api.binance.vision/api/v3";
+
+/* ---------- Background colour themes ---------- */
+const THEMES = {
+  navy:   { name: "Navy",   bg: "#0b1526", card: "#111d33", line: "#1f2c45", text: "#eef3fb", muted: "#8fa0b8", glow: "#16284a" },
+  black:  { name: "Black",  bg: "#000000", card: "#0e0e10", line: "#232327", text: "#f2f2f2", muted: "#9a9aa0", glow: "#151515" },
+  forest: { name: "Green",  bg: "#0b1a14", card: "#10251c", line: "#1e3a2e", text: "#eaf5ef", muted: "#8fb0a0", glow: "#123a2a" },
+  plum:   { name: "Plum",   bg: "#140f1f", card: "#1d1630", line: "#2e2447", text: "#f1ecfb", muted: "#a89cc2", glow: "#2a1d48" }
+};
+let themeKey = "navy";
+try { const t = localStorage.getItem("rinuTheme"); if (THEMES[t]) themeKey = t; } catch (e) {}
+let analysisChartRef = null;
+function applyTheme(k) {
+  themeKey = k; const t = THEMES[k], r = document.documentElement.style;
+  r.setProperty("--bg", t.bg); r.setProperty("--card", t.card); r.setProperty("--line", t.line);
+  r.setProperty("--text", t.text); r.setProperty("--muted", t.muted); r.setProperty("--glow", t.glow);
+  try { localStorage.setItem("rinuTheme", k); } catch (e) {}
+  document.querySelectorAll("#themes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k));
+  if (analysisChartRef) analysisChartRef.applyOptions({ layout: { textColor: t.muted }, grid: { vertLines: { color: t.line }, horzLines: { color: t.line } }, rightPriceScale: { borderColor: t.line }, timeScale: { borderColor: t.line } });
+  const f = document.getElementById("tpFrame");
+  if (f && f.contentWindow) f.contentWindow.postMessage({ tpTheme: t }, location.origin);
+}
+document.getElementById("themes").innerHTML = Object.entries(THEMES).map(([k, t]) =>
+  '<button data-k="' + k + '" title="' + t.name + '" aria-label="' + t.name + ' background" aria-pressed="false" style="background:' + t.bg + '"></button>').join("");
+document.getElementById("themes").addEventListener("click", e => { const b = e.target.closest("button"); if (b) applyTheme(b.dataset.k); });
+applyTheme(themeKey);
+document.getElementById("tpFrame").addEventListener("load", () => applyTheme(themeKey));
+const $ = id => document.getElementById(id);
+const usd = n => {
+  const a = Math.abs(n);
+  const d = a >= 1000 ? 0 : a >= 10 ? 2 : a >= 1 ? 3 : 4;
+  return "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: a >= 1000 ? 0 : 2, maximumFractionDigits: d });
+};
+const pct = n => (n >= 0 ? "+" : "") + n.toFixed(2) + "%";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ticker = s => s.symbol.split(":")[1];
+
+/* ---------- TradingView widget helper ---------- */
+function tvWidget(target, file, cfg) {
+  const box = document.createElement("div");
+  box.className = "tradingview-widget-container";
+  const inner = document.createElement("div");
+  inner.className = "tradingview-widget-container__widget";
+  const s = document.createElement("script");
+  s.src = "https://s3.tradingview.com/external-embedding/" + file;
+  s.async = true;
+  s.innerHTML = JSON.stringify(cfg);
+  box.appendChild(inner);
+  box.appendChild(s);
+  target.appendChild(box);
+}
+
+/* ---------- Live chart ---------- */
+tvWidget($("liveChart"), "embed-widget-advanced-chart.js", {
+  autosize: true, symbol: "BITSTAMP:BTCUSD", interval: "60", timezone: "Etc/UTC",
+  theme: "dark", style: "1", locale: "en", hide_side_toolbar: false,
+  allow_symbol_change: false, support_host: "https://www.tradingview.com",
+  backgroundColor: THEMES[themeKey].card, gridColor: THEMES[themeKey].line
+});
+
+/* ---------- Turnpoint: grow the frame to fit its content ---------- */
+window.addEventListener("message", e => {
+  if (e.origin !== location.origin || !e.data || typeof e.data.tpHeight !== "number") return;
+  $("tpFrame").style.height = Math.max(600, Math.ceil(e.data.tpHeight)) + "px";
+});
+
+/* ---------- Top numbers ---------- */
+async function loadStats() {
+  try {
+    const t = await (await fetch(API + "/ticker/24hr?symbol=BTCUSDT")).json();
+    const ch = parseFloat(t.priceChangePercent);
+    $("sPrice").textContent = usd(parseFloat(t.lastPrice));
+    $("sChange").textContent = pct(ch);
+    $("sChange").className = "stat-value " + (ch >= 0 ? "up" : "down");
+    $("sHigh").textContent = usd(parseFloat(t.highPrice));
+    $("sLow").textContent = usd(parseFloat(t.lowPrice));
+  } catch (e) { /* keep last values */ }
+}
+loadStats();
+setInterval(loadStats, 20000);
+
+/* ---------- Top 5 box ---------- */
+$("picksTitle").textContent = CONFIG.picksTitle;
+tvWidget($("picksBox"), "embed-widget-market-quotes.js", {
+  width: "100%", height: 330, showSymbolLogo: true, isTransparent: true, colorTheme: "dark", locale: "en",
+  symbolsGroups: [{
+    name: "My top 5",
+    symbols: CONFIG.stocks.map((s, i) => ({ name: s.symbol, displayName: (i + 1) + ". " + ticker(s) + " · " + s.buy }))
+  }]
+});
+
+/* ---------- Performance bar graph ---------- */
+const PERIODS = [["1 Day", 1], ["1 Week", 7], ["1 Month", 30], ["6 Months", 182], ["1 Year", 365]];
+let coinPerf = [];    // [{name, price, changes:{1:..}, diffs:{1:..}}]
+let stockPerf = [];
+let period = 7;
+
+function drawGroup(el, data, emptyText) {
+  const rows = data.filter(p => p.changes[period] != null);
+  if (!rows.length) { el.textContent = emptyText; return; }
+  const max = Math.max(...rows.map(p => Math.abs(p.changes[period])), 1);
+  el.innerHTML = rows.map(p => {
+    const v = p.changes[period], d = p.diffs[period], cls = v >= 0 ? "up" : "down";
+    const w = (Math.abs(v) / max * 50).toFixed(1);
+    return '<div class="bar-row">' +
+      '<div><div class="bar-name">' + esc(p.name) + '</div><div class="bar-price">' + usd(p.price) + "</div></div>" +
+      '<div class="bar-track"><div class="bar ' + (v >= 0 ? "pos" : "neg") + '" style="width:' + w + '%"></div></div>' +
+      '<div class="bar-val ' + cls + '"><div>' + pct(v) + '</div><div class="bar-diff">' +
+        (d >= 0 ? "+" : "−") + usd(Math.abs(d)) + "</div></div></div>";
+  }).join("");
+}
+
+function drawBars() {
+  drawGroup($("coinBars"), coinPerf, "No coin data for this period.");
+  drawGroup($("stockBars"), stockPerf, "");
+}
+
+function drawTabs() {
+  $("tabs").innerHTML = PERIODS.map(p =>
+    '<button data-d="' + p[1] + '" class="' + (p[1] === period ? "on" : "") + '">' + p[0] + "</button>").join("");
+  $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => {
+    period = +b.dataset.d; drawTabs(); drawBars();
+  });
+}
+
+async function loadCoins() {
+  const out = await Promise.all(CONFIG.coins.map(async c => {
+    try {
+      const rows = await (await fetch(API + "/klines?symbol=" + c[1] + "&interval=1d&limit=366")).json();
+      const closes = rows.map(k => +k[4]), n = closes.length, price = closes[n - 1];
+      const changes = {}, diffs = {};
+      PERIODS.forEach(p => {
+        if (n > p[1]) {
+          const ref = closes[n - 1 - p[1]];
+          changes[p[1]] = (price / ref - 1) * 100;
+          diffs[p[1]] = price - ref;
+        }
+      });
+      return { name: c[0], price, changes, diffs };
+    } catch (e) { return null; }
+  }));
+  coinPerf = out.filter(Boolean);
+  drawBars();
+}
+
+async function loadStocks() {
+  let data = null;
+  for (const url of [CONFIG.stocksUrl, "stocks.json"]) {
+    try {
+      const r = await fetch(url + "?t=" + Date.now());
+      if (r.ok) { data = await r.json(); break; }
+    } catch (e) { /* try the next address */ }
+  }
+  if (!data || !data.stocks) {
+    $("stockStamp").textContent = "Stock data has not been created yet. Run the \"Update stock data\" action on GitHub.";
+    return;
+  }
+  stockPerf = data.stocks;
+  const when = new Date(data.updated);
+  $("stockStamp").textContent = "Prices last updated " +
+    when.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) +
+    " (your local time). Refreshed about every 30 minutes while the US market is open.";
+  drawBars();
+}
+
+drawTabs();
+loadCoins();
+loadStocks();
+setInterval(loadCoins, 60000);
+setInterval(loadStocks, 300000);
+
+/* ---------- Stock cards ---------- */
+CONFIG.stocks.forEach(s => {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML =
+    '<div class="stock-head"><span class="stock-sym">' + esc(ticker(s)) + '</span>' +
+    '<span class="stock-name">' + esc(s.name) + " · buy " + esc(s.buy) + '</span></div>' +
+    '<p class="stock-note">' + esc(s.note) + '</p><div class="stock-chart"></div>';
+  $("stockGrid").appendChild(card);
+  tvWidget(card.querySelector(".stock-chart"), "embed-widget-mini-symbol-overview.js", {
+    symbol: s.symbol, width: "100%", height: 200, locale: "en", dateRange: "12M",
+    colorTheme: "dark", isTransparent: true, autosize: false, largeChartUrl: ""
+  });
+});
+</script>
+</body>
+</html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RINU BTC | Bitcoin Dashboard</title>
 <script src="https://unpkg.com/lightweight-charts@4/dist/lightweight-charts.standalone.production.js"></script>
 <style>
   :root {
