@@ -7,12 +7,12 @@
 <script src="https://unpkg.com/lightweight-charts@4/dist/lightweight-charts.standalone.production.js"></script>
 <style>
   :root {
-    --bg: #0b0e11; --card: #12171d; --line: #232a32;
-    --text: #eef1f4; --muted: #8b949e;
+    --bg: #0b1526; --card: #111d33; --line: #1f2c45;
+    --text: #eef3fb; --muted: #8fa0b8; --glow: #16284a;
     --btc: #f7931a; --up: #22c58b; --down: #f0556a;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: radial-gradient(1200px 600px at 80% -10%, var(--glow) 0%, transparent 60%), var(--bg); background-attachment: fixed; color: var(--text); line-height: 1.5; }
   header { display: flex; justify-content: space-between; align-items: center; padding: 16px; border-bottom: 1px solid var(--line); }
   .logo { font-size: 20px; font-weight: 700; color: var(--btc); letter-spacing: .5px; }
   .tagline { color: var(--muted); font-size: 12px; }
@@ -53,7 +53,7 @@
   .note { padding: 12px 0; border-bottom: 1px solid var(--line); }
   .note:last-child { border-bottom: 0; }
   .note time { display: block; color: var(--muted); font-size: 12px; margin-bottom: 2px; }
-  .note p { font-size: 14px; color: #cfd5db; }
+  .note p { font-size: 14px; color: var(--text); opacity: .85; }
   .picks { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
   .picks-title { color: var(--btc); font-weight: 700; font-size: 14px; letter-spacing: .5px; }
   .picks-sub { color: var(--muted); font-size: 12px; margin: 2px 0 10px; }
@@ -64,11 +64,11 @@
   .tabs button.on { color: #111; background: var(--btc); border-color: var(--btc); font-weight: 600; }
   .group-title { font-size: 14px; font-weight: 700; margin: 18px 0 2px; }
   .group-sub { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
-  .bar-row { display: grid; grid-template-columns: 96px 1fr 96px; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; border-bottom: 1px solid #1a2027; }
+  .bar-row { display: grid; grid-template-columns: 96px 1fr 96px; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
   .bar-row:last-child { border-bottom: 0; }
   .bar-name { font-weight: 700; }
   .bar-price { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .bar-track { position: relative; height: 20px; background: #0d1116; border-radius: 4px; }
+  .bar-track { position: relative; height: 20px; background: rgba(0,0,0,.28); border-radius: 4px; }
   .bar-track::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line); }
   .bar { position: absolute; top: 0; bottom: 0; border-radius: 3px; transition: all .3s; }
   .bar.pos { left: 50%; background: var(--up); }
@@ -81,13 +81,26 @@
   .stock-head { display: flex; justify-content: space-between; align-items: baseline; }
   .stock-sym { font-size: 18px; font-weight: 700; }
   .stock-name { color: var(--muted); font-size: 12px; }
-  .stock-note { font-size: 13px; color: #cfd5db; margin: 6px 0 10px; }
+  .stock-note { font-size: 13px; color: var(--text); opacity: .85; margin: 6px 0 10px; }
   .stock-chart { height: 200px; }
+
+  /* colour switcher */
+  .themes { display: flex; gap: 8px; align-items: center; }
+  .themes button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; padding: 0; }
+  .themes button[aria-pressed="true"] { border-color: var(--btc); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--btc); }
+  .themes button:focus-visible { outline: 2px solid var(--btc); outline-offset: 3px; }
+  .hdr-right { display: flex; align-items: center; gap: 18px; }
+
+  /* turnpoint forecast */
+  .tp-card { padding: 0; overflow: hidden; }
+  #tpFrame { display: block; width: 100%; height: 1500px; border: 0; background: var(--card); }
+  .sub a { color: var(--btc); }
 
   footer { margin-top: 40px; padding: 20px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; text-align: center; }
 
   @media (max-width: 900px) {
     nav { display: none; }
+    .themes button { width: 30px; height: 30px; }
     .stats { grid-template-columns: repeat(2, 1fr); }
     .stat-value { font-size: 21px; }
     .analysis { grid-template-columns: 1fr; }
@@ -107,12 +120,16 @@
     <div class="logo">₿ RINU BTC</div>
     <div class="tagline">Bitcoin • Market Structure • Analysis</div>
   </div>
+  <div class="hdr-right">
+  <div class="themes" id="themes" role="group" aria-label="Background colour"></div>
   <nav>
     <a href="#live">Live chart</a>
     <a href="#analysis">My analysis</a>
+    <a href="#forecast">Forecast</a>
     <a href="#performance">Performance</a>
     <a href="#stocks">Stocks</a>
   </nav>
+  </div>
 </header>
 
 <main>
@@ -162,6 +179,13 @@
         </div>
       </div>
     </div>
+  </section>
+
+  <!-- TURNPOINT FORECAST -->
+  <section id="forecast">
+    <h2>Turnpoint forecast</h2>
+    <p class="sub">My tested Bitcoin signal, calibrated price ranges and its real track record. <a href="turnpoint/">Open full page</a></p>
+    <div class="card tp-card"><iframe id="tpFrame" src="turnpoint/?embed=1" title="Turnpoint Bitcoin forecast" loading="lazy"></iframe></div>
   </section>
 
   <!-- PERFORMANCE BAR GRAPH -->
@@ -256,6 +280,32 @@ const CONFIG = {
 
 
 const API = "https://data-api.binance.vision/api/v3";
+
+/* ---------- Background colour themes ---------- */
+const THEMES = {
+  navy:   { name: "Navy",   bg: "#0b1526", card: "#111d33", line: "#1f2c45", text: "#eef3fb", muted: "#8fa0b8", glow: "#16284a" },
+  black:  { name: "Black",  bg: "#000000", card: "#0e0e10", line: "#232327", text: "#f2f2f2", muted: "#9a9aa0", glow: "#151515" },
+  forest: { name: "Green",  bg: "#0b1a14", card: "#10251c", line: "#1e3a2e", text: "#eaf5ef", muted: "#8fb0a0", glow: "#123a2a" },
+  plum:   { name: "Plum",   bg: "#140f1f", card: "#1d1630", line: "#2e2447", text: "#f1ecfb", muted: "#a89cc2", glow: "#2a1d48" }
+};
+let themeKey = "navy";
+try { const t = localStorage.getItem("rinuTheme"); if (THEMES[t]) themeKey = t; } catch (e) {}
+let analysisChartRef = null;
+function applyTheme(k) {
+  themeKey = k; const t = THEMES[k], r = document.documentElement.style;
+  r.setProperty("--bg", t.bg); r.setProperty("--card", t.card); r.setProperty("--line", t.line);
+  r.setProperty("--text", t.text); r.setProperty("--muted", t.muted); r.setProperty("--glow", t.glow);
+  try { localStorage.setItem("rinuTheme", k); } catch (e) {}
+  document.querySelectorAll("#themes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k));
+  if (analysisChartRef) analysisChartRef.applyOptions({ layout: { textColor: t.muted }, grid: { vertLines: { color: t.line }, horzLines: { color: t.line } }, rightPriceScale: { borderColor: t.line }, timeScale: { borderColor: t.line } });
+  const f = document.getElementById("tpFrame");
+  if (f && f.contentWindow) f.contentWindow.postMessage({ tpTheme: t }, location.origin);
+}
+document.getElementById("themes").innerHTML = Object.entries(THEMES).map(([k, t]) =>
+  '<button data-k="' + k + '" title="' + t.name + '" aria-label="' + t.name + ' background" aria-pressed="false" style="background:' + t.bg + '"></button>').join("");
+document.getElementById("themes").addEventListener("click", e => { const b = e.target.closest("button"); if (b) applyTheme(b.dataset.k); });
+applyTheme(themeKey);
+document.getElementById("tpFrame").addEventListener("load", () => applyTheme(themeKey));
 const $ = id => document.getElementById(id);
 const usd = n => {
   const a = Math.abs(n);
@@ -285,7 +335,14 @@ function tvWidget(target, file, cfg) {
 tvWidget($("liveChart"), "embed-widget-advanced-chart.js", {
   autosize: true, symbol: "BITSTAMP:BTCUSD", interval: "60", timezone: "Etc/UTC",
   theme: "dark", style: "1", locale: "en", hide_side_toolbar: false,
-  allow_symbol_change: false, support_host: "https://www.tradingview.com"
+  allow_symbol_change: false, support_host: "https://www.tradingview.com",
+  backgroundColor: THEMES[themeKey].card, gridColor: THEMES[themeKey].line
+});
+
+/* ---------- Turnpoint: grow the frame to fit its content ---------- */
+window.addEventListener("message", e => {
+  if (e.origin !== location.origin || !e.data || typeof e.data.tpHeight !== "number") return;
+  $("tpFrame").style.height = Math.max(600, Math.ceil(e.data.tpHeight)) + "px";
 });
 
 /* ---------- Top numbers ---------- */
@@ -344,11 +401,12 @@ async function loadAnalysis() {
   if (!window.LightweightCharts) { el.textContent = "Chart library did not load. Refresh the page."; return; }
   const chart = LightweightCharts.createChart(el, {
     autoSize: true,
-    layout: { background: { color: "transparent" }, textColor: "#8b949e" },
-    grid: { vertLines: { color: "#1a2027" }, horzLines: { color: "#1a2027" } },
-    rightPriceScale: { borderColor: "#232a32" },
-    timeScale: { borderColor: "#232a32" }
+    layout: { background: { color: "transparent" }, textColor: THEMES[themeKey].muted },
+    grid: { vertLines: { color: THEMES[themeKey].line }, horzLines: { color: THEMES[themeKey].line } },
+    rightPriceScale: { borderColor: THEMES[themeKey].line },
+    timeScale: { borderColor: THEMES[themeKey].line }
   });
+  analysisChartRef = chart;
   const series = chart.addCandlestickSeries({
     upColor: "#22c58b", downColor: "#f0556a", borderVisible: false,
     wickUpColor: "#22c58b", wickDownColor: "#f0556a"
@@ -365,8 +423,8 @@ async function loadAnalysis() {
   const levels = CONFIG.levels.slice();
   if (CONFIG.autoHighLow) {
     const last90 = candles.slice(-90);
-    levels.push({ price: Math.max(...last90.map(c => c.high)), label: "90-day high", color: "#8b949e" });
-    levels.push({ price: Math.min(...last90.map(c => c.low)),  label: "90-day low",  color: "#8b949e" });
+    levels.push({ price: Math.max(...last90.map(c => c.high)), label: "90-day high", color: "#8fa0b8" });
+    levels.push({ price: Math.min(...last90.map(c => c.low)),  label: "90-day low",  color: "#8fa0b8" });
   }
   levels.forEach(l => series.createPriceLine({
     price: l.price, color: l.color, lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: l.label
