@@ -1,24 +1,24 @@
 {
  "last": {
-  "BTC_4h": 1797148800000,
-  "BTC_1d": 1797033600000,
-  "ETH_4h": 1797148800000,
-  "ETH_1d": 1797033600000,
-  "SOL_4h": 1797148800000,
-  "SOL_1d": 1797033600000,
-  "XRP_4h": 1797148800000,
-  "XRP_1d": 1797033600000,
-  "PAXG_4h": 1797148800000,
-  "PAXG_1d": 1797033600000
+  "BTC_4h": 1797206400000,
+  "BTC_1d": 1797120000000,
+  "ETH_4h": 1797206400000,
+  "ETH_1d": 1797120000000,
+  "SOL_4h": 1797206400000,
+  "SOL_1d": 1797120000000,
+  "XRP_4h": 1797206400000,
+  "XRP_1d": 1797120000000,
+  "PAXG_4h": 1797206400000,
+  "PAXG_1d": 1797120000000
  },
  "sent": [
   "BTC_4h_low_41598"
  ],
  "bias": {
   "BTC": "Neutral|Increased uncertainty",
-  "ETH": "Bearish|Increased uncertainty",
-  "SOL": "Bearish|Increased uncertainty",
-  "XRP": "Bearish|Increased uncertainty",
+  "ETH": "Neutral|Increased uncertainty",
+  "SOL": "Bearish|Moderate",
+  "XRP": "Neutral|Increased uncertainty",
   "PAXG": "Neutral|Increased uncertainty"
  },
  "summary_day": "2026-12-13",
