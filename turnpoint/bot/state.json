@@ -1,15 +1,15 @@
 {
  "last": {
-  "BTC_4h": 1797854400000,
-  "BTC_1d": 1797724800000,
-  "ETH_4h": 1797854400000,
-  "ETH_1d": 1797724800000,
-  "SOL_4h": 1797854400000,
-  "SOL_1d": 1797724800000,
-  "XRP_4h": 1797854400000,
-  "XRP_1d": 1797724800000,
-  "PAXG_4h": 1797854400000,
-  "PAXG_1d": 1797724800000
+  "BTC_4h": 1797883200000,
+  "BTC_1d": 1797811200000,
+  "ETH_4h": 1797883200000,
+  "ETH_1d": 1797811200000,
+  "SOL_4h": 1797883200000,
+  "SOL_1d": 1797811200000,
+  "XRP_4h": 1797883200000,
+  "XRP_1d": 1797811200000,
+  "PAXG_4h": 1797883200000,
+  "PAXG_1d": 1797811200000
  },
  "sent": [
   "BTC_4h_low_41598",
@@ -30,7 +30,7 @@
  "bias": {
   "BTC": "Bearish|Increased uncertainty",
   "ETH": "Neutral|Increased uncertainty",
-  "SOL": "Bearish|Increased uncertainty",
+  "SOL": "Neutral|Increased uncertainty",
   "XRP": "Neutral|Increased uncertainty",
   "PAXG": "Neutral|Increased uncertainty"
  },
